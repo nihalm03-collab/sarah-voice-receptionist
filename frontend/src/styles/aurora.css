@@ -1,0 +1,41 @@
+/* The aurora keeps the image's geometry: a dark void either side, a single
+   luminous column that starts cream at the top, passes through pink and
+   magenta, narrows into violet near the lower third, then swells magenta on
+   the right edge. Blobs drift slowly along that same vertical S-curve. */
+.aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg-0); }
+.blob { position: absolute; border-radius: 50%; filter: blur(70px); will-change: transform; mix-blend-mode: screen; }
+
+.b-blue    { left: 22%; top: -8%;  width: 34vw; height: 38vh; background: #4a5fc1; opacity: .5;  animation: flow-a 26s ease-in-out infinite alternate; }
+.b-cream   { left: 42%; top: -4%;  width: 30vw; height: 40vh; background: #f6e0a0; opacity: .78; animation: flow-b 22s ease-in-out infinite alternate; }
+.b-pink    { left: 34%; top: 16%;  width: 40vw; height: 36vh; background: #f08ac4; opacity: .72; animation: flow-c 28s ease-in-out infinite alternate; }
+.b-magenta { left: 30%; top: 36%;  width: 38vw; height: 32vh; background: #d23fc9; opacity: .75; animation: flow-a 30s ease-in-out infinite alternate-reverse; }
+.b-violet  { left: 40%; top: 54%;  width: 34vw; height: 40vh; background: #5b2bd6; opacity: .8;  animation: flow-b 24s ease-in-out infinite alternate-reverse; }
+.b-indigo  { left: 24%; top: 76%;  width: 40vw; height: 34vh; background: #3a1fa0; opacity: .6;  animation: flow-c 32s ease-in-out infinite alternate; }
+.b-magenta-r { left: 74%; top: 62%; width: 36vw; height: 46vh; background: #c63fbf; opacity: .7; animation: flow-b 27s ease-in-out infinite alternate; }
+
+@keyframes flow-a { from { transform: translate3d(-2vw, -3vh, 0) scale(1) rotate(-4deg); } to { transform: translate3d(3vw, 4vh, 0) scale(1.12) rotate(5deg); } }
+@keyframes flow-b { from { transform: translate3d(2vw, -4vh, 0) scale(1.06) rotate(3deg); }  to { transform: translate3d(-3vw, 5vh, 0) scale(.94) rotate(-4deg); } }
+@keyframes flow-c { from { transform: translate3d(-3vw, 2vh, 0) scale(.96) rotate(2deg); }   to { transform: translate3d(2vw, -5vh, 0) scale(1.1) rotate(-3deg); } }
+
+/* Tiny specks of "stars", as in the image */
+.stars {
+  position: absolute; inset: 0; opacity: .55;
+  background-image:
+    radial-gradient(1px 1px at 12% 22%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 8% 64%, #f6e0a0 50%, transparent 51%),
+    radial-gradient(1px 1px at 30% 80%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 86% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 92% 46%, #cfc0ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 48% 90%, #f6e0a0 50%, transparent 51%),
+    radial-gradient(1px 1px at 20% 40%, #fff 50%, transparent 51%);
+  animation: twinkle 7s ease-in-out infinite alternate;
+}
+@keyframes twinkle { from { opacity: .25; } to { opacity: .7; } }
+
+/* Veil keeps text legible: darkens edges and softens the brightest core */
+.veil { position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 90% at 50% 40%, rgba(7,3,15,0) 0%, rgba(7,3,15,.55) 100%),
+    linear-gradient(180deg, rgba(7,3,15,.25), rgba(7,3,15,.35)); }
+
+@media (max-width: 900px) { .blob { filter: blur(54px); } .b-cream, .b-pink, .b-magenta, .b-violet { left: 18%; width: 70vw; } }

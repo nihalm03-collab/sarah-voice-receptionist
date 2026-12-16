@@ -1,0 +1,47 @@
+/* Design tokens — palette sampled from the brand image:
+   near-black indigo void, violet → magenta → pink body, cream-yellow core. */
+:root {
+  color-scheme: dark;
+
+  --bg-0: #07030f;
+  --bg-1: #0e0720;
+  --bg-2: #160c30;
+
+  --surface: rgba(20, 10, 44, 0.66);
+  --surface-strong: rgba(18, 9, 40, 0.88);
+  --surface-hover: rgba(255, 255, 255, 0.055);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.18);
+
+  --text: #f6f1ff;
+  --text-2: #c3b8dc;
+  --text-3: #9488b4;
+
+  --violet: #6a35e0;
+  --violet-2: #8b5cf6;
+  --indigo: #3d22a8;
+  --blue: #7a8cf5;
+  --magenta: #d23fc9;
+  --pink: #f08ac4;
+  --cream: #fbe7b2;
+
+  --coral: #ff9b75;
+  --rose: #ff5b7f;
+  --green: #5fe3b0;
+
+  --grad-brand: linear-gradient(135deg, #6a35e0 0%, #d23fc9 58%, #f08ac4 100%);
+  --grad-glow: linear-gradient(180deg, #fbe7b2 0%, #f08ac4 38%, #d23fc9 62%, #6a35e0 100%);
+
+  --r-sm: 10px;
+  --r: 16px;
+  --r-lg: 22px;
+  --shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.7);
+  --ring: 0 0 0 3px rgba(139, 92, 246, 0.45);
+
+  --font: "Inter", "Noto Sans Malayalam", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    "Nirmala UI", "Kartika", "Manjari", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --sidebar-w: 248px;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}

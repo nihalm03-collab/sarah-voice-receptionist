@@ -1,0 +1,24 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+*.log
+.vscode/
+.idea/
+# Frontend
+node_modules/
+.next/
+dist/
+build/
+coverage/
+# SQLite runtime files
+*.db-shm
+*.db-wal
+# Database backups
+*.backup
+*.bak

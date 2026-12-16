@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sarah - Test Call</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; }
+    button { font-size: 16px; padding: 10px 20px; margin-right: 8px; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #status { margin: 16px 0; font-weight: 600; }
+    #log { background: #f4f4f4; padding: 12px; border-radius: 6px; height: 260px;
+           overflow-y: auto; font: 13px/1.5 monospace; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h2>Sarah - Test Call</h2>
+  <p>Click Start, allow the microphone, and talk to Sarah.</p>
+
+  <button id="startBtn">Start call</button>
+  <button id="stopBtn" disabled>Hang up</button>
+
+  <div id="status">Status: idle</div>
+  <div id="log"></div>
+
+  <!-- Sarah's voice plays through this element -->
+  <audio id="remoteAudio" autoplay></audio>
+
+<script>
+  const startBtn = document.getElementById("startBtn");
+  const stopBtn = document.getElementById("stopBtn");
+  const statusEl = document.getElementById("status");
+  const logEl = document.getElementById("log");
+  const remoteAudio = document.getElementById("remoteAudio");
+
+  let pc = null;          // the browser's WebRTC connection
+  let localStream = null; // the microphone
+  let pcId = null;        // id the server gives us after the offer
+  let pendingCandidates = []; // ICE candidates found before we know pcId
+
+  function log(text) {
+    const time = new Date().toLocaleTimeString();
+    logEl.textContent += `[${time}] ${text}\n`;
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function setStatus(text) {
+    statusEl.textContent = "Status: " + text;
+  }
+
+  // Send ICE candidates to the server. Field names must match the server:
+  // browser says sdpMid / sdpMLineIndex, server wants sdp_mid / sdp_mline_index.
+  async function sendCandidates(candidates) {
+    if (!candidates.length) return;
+    const body = {
+      pc_id: pcId,
+      candidates: candidates.map(c => ({
+        candidate: c.candidate,
+        sdp_mid: c.sdpMid,
+        sdp_mline_index: c.sdpMLineIndex
+      }))
+    };
+    const res = await fetch("/api/offer", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    log(`Sent ${candidates.length} ICE candidate(s) -> ${res.status}`);
+  }
+
+  async function startCall() {
+    startBtn.disabled = true;
+    setStatus("asking for microphone...");
+
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      log("Microphone error: " + err.message);
+      setStatus("microphone blocked");
+      startBtn.disabled = false;
+      return;
+    }
+
+    // Empty iceServers is fine on your own computer.
+    // For other networks, add a STUN server here later.
+    pc = new RTCPeerConnection({ iceServers: [] });
+
+    localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+    // Sarah's audio arrives here
+    pc.ontrack = (event) => {
+      log("Received Sarah's audio track");
+      remoteAudio.srcObject = event.streams[0];
+    };
+
+    pc.onicecandidate = (event) => {
+      if (!event.candidate) return;          // null = no more candidates
+      if (pcId) sendCandidates([event.candidate]);
+      else pendingCandidates.push(event.candidate);
+    };
+
+    pc.onconnectionstatechange = () => {
+      log("Connection state: " + pc.connectionState);
+      setStatus(pc.connectionState);
+      if (["failed", "closed", "disconnected"].includes(pc.connectionState)) {
+        stopBtn.disabled = true;
+        startBtn.disabled = false;
+      }
+    };
+
+    // 1) Create the offer (our "I want to talk" message)
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    log("Created offer, sending to server...");
+    setStatus("connecting...");
+
+    // 2) Send it, get the answer back
+    const res = await fetch("/api/offer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sdp: offer.sdp, type: offer.type })
+    });
+
+    if (!res.ok) {
+      log("Server error on /api/offer: " + res.status);
+      setStatus("server error");
+      stopCall();
+      return;
+    }
+
+    const answer = await res.json();
+    pcId = answer.pc_id;
+    log("Got answer from server. pc_id=" + pcId);
+
+    // 3) Apply the answer
+    await pc.setRemoteDescription({ sdp: answer.sdp, type: answer.type });
+
+    // 4) Send candidates we found while waiting
+    await sendCandidates(pendingCandidates);
+    pendingCandidates = [];
+
+    stopBtn.disabled = false;
+  }
+
+  function stopCall() {
+    if (pc) { pc.close(); pc = null; }
+    if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+    pcId = null;
+    pendingCandidates = [];
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    setStatus("idle");
+    log("Call ended");
+  }
+
+  startBtn.addEventListener("click", () => startCall().catch(err => {
+    log("Error: " + err.message);
+    setStatus("error");
+    stopCall();
+  }));
+  stopBtn.addEventListener("click", stopCall);
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "sarah-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Staff dashboard for Sarah, the AI receptionist of SmileCare Dental Clinic. No build step, no dependencies.",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "start": "node serve.mjs",
+    "check": "node check.mjs"
+  }
+}
