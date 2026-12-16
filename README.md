@@ -84,7 +84,7 @@ CI runs the self-contained tests: `tests/test_doctors.py`, `tests/test_limits.py
 
 ```bash
 SARVAM_API_KEY=dummy JWT_SECRET_KEY=test-only-secret AUTH_ENABLED=false \
-  pytest tests/test_doctors.py tests/test_limits.py tests/test_validation.py tests/test_patient_name.py
+  python -m pytest tests/test_doctors.py tests/test_limits.py tests/test_validation.py tests/test_patient_name.py
 ```
 
 Some older files in `tests/` are scripts or integration tests that need an initialised database or a live Sarvam key. **Do not run a bare `pytest`**: it would execute those too.

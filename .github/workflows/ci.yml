@@ -24,7 +24,7 @@ jobs:
           AUTH_ENABLED: "false"
           ENVIRONMENT: development
         run: >
-          pytest -q
+          python -m pytest -q
           tests/test_doctors.py
           tests/test_limits.py
           tests/test_validation.py
