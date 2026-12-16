@@ -107,6 +107,10 @@ Some older files in `tests/` are scripts or integration tests that need an initi
 - Login throttling is kept in memory and resets when the server restarts.
 - Clinic facts are sample data in `app/agent/clinic_config.py`.
 
+## How this was built
+I wrote Sarah's backend and voice-pipeline code myself, with guidance from ChatGPT.
+The README, CI workflow, .env.example, LICENSE and the cleanup for this public copy were prepared with Claude.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
