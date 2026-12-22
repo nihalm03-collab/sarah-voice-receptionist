@@ -9,7 +9,12 @@ from pipecat.processors.aggregators.llm_response_universal import (
     AssistantTurnStoppedMessage,
 )
 
+from pipecat.pipeline.worker import ProcessorUnusablePolicy
+
+from app.voice.failover import ProviderFailureHandler
+from app.voice.latency import CallLatencyLog
 from app.voice.limits import CallGuard, call_slots
+from app.voice.transcript import TranscriptWriter
 from app.voice.pipeline import (
     create_sarvam_stt_llm,
     create_tts_service,
@@ -27,12 +32,13 @@ logger = logging.getLogger(__name__)
 GREETING_TEXT = "നമസ്കാരം! സ്മൈൽകെയർ ഡെന്റൽ ക്ലിനിക്കിലേക്ക് സ്വാഗതം. ഇന്ന് നിങ്ങളെ എങ്ങനെ സഹായിക്കാനാകും?"
 
 
-async def run_bot(connection: SmallWebRTCConnection):
-    """Runs one call. The call slot taken by /api/offer is always freed."""
+async def run_bot(connection: SmallWebRTCConnection, slot_acquired: bool):
+    """Runs one call. Frees the call slot, but only if /api/offer actually took one."""
     try:
         await _run_call(connection)
     finally:
-        call_slots.release()
+        if slot_acquired:
+            call_slots.release()
 
 
 async def _run_call(connection: SmallWebRTCConnection):
@@ -41,8 +47,9 @@ async def _run_call(connection: SmallWebRTCConnection):
 
     session_id = str(pc_id)
 
-    conversation_id = conversation_manager.create_conversation(
-        session_id
+    # Off the event loop: a slow SQLite lock must not stall other live calls.
+    conversation_id = await asyncio.to_thread(
+        conversation_manager.create_conversation, session_id
     )
 
     logger.info(
@@ -53,6 +60,10 @@ async def _run_call(connection: SmallWebRTCConnection):
 
     guard = None
     guard_task = None
+    # Turns are queued here and saved in order in a worker thread (never on the audio loop).
+    transcript_writer = TranscriptWriter(session_id)
+    # Times each answer; logs numbers only.
+    latency_log = CallLatencyLog(pc_id)
 
     try:
         # Initialize speech recognition and language model
@@ -63,7 +74,7 @@ async def _run_call(connection: SmallWebRTCConnection):
 
         # Create conversation context
         context, user_aggregator, assistant_aggregator = (
-            create_conversation_context()
+            create_conversation_context(conversation_id)
         )
         @user_aggregator.event_handler("on_user_turn_message_added")
         async def on_user_message(aggregator, message: UserTurnMessageAddedMessage):
@@ -75,13 +86,8 @@ async def _run_call(connection: SmallWebRTCConnection):
             if not user_message:
                 return
 
-            conversation_manager.add_message(
-                session_id=session_id,
-                role="user",
-                content=user_message
-            )
-
-            logger.info("User message saved")
+            transcript_writer.add("user", user_message)
+            logger.info("User turn queued for saving")
 
 
         @assistant_aggregator.event_handler("on_assistant_turn_stopped")
@@ -94,14 +100,9 @@ async def _run_call(connection: SmallWebRTCConnection):
             if not assistant_message:
                 return
 
-            conversation_manager.add_message(
-                session_id=session_id,
-                role="assistant",
-                content=assistant_message
-            )
-
+            transcript_writer.add("assistant", assistant_message)
             logger.info(
-                "Assistant message saved (interrupted=%s)",
+                "Assistant turn queued for saving (interrupted=%s)",
                 message.interrupted
             )
 
@@ -119,7 +120,14 @@ async def _run_call(connection: SmallWebRTCConnection):
         )
 
         # Create worker and runner
-        worker = create_pipeline_worker(pipeline)
+        # CONTINUE: the failure handler below ends the call, apology first.
+        worker = create_pipeline_worker(
+            pipeline,
+            unusable_policy=ProcessorUnusablePolicy.CONTINUE,
+            observers=[latency_log.observer],
+        )
+        failure_handler = ProviderFailureHandler(worker, stt=stt, llm=llm, tts=tts)
+        worker.add_event_handler("on_pipeline_error", failure_handler.handle)
         runner = create_worker_runner()
 
         # Ends calls that run too long or go silent.
@@ -151,12 +159,18 @@ async def _run_call(connection: SmallWebRTCConnection):
    
     finally:
         logger.info("Bot finished for pc_id=%s", pc_id)
+        latency_log.log_summary()
 
         if guard_task:
             guard_task.cancel()
 
+        # Every queued turn is written before the transcript is read back.
+        await transcript_writer.close()
+
         try:
-            transcript = conversation_manager.get_history(session_id)
+            transcript = await asyncio.to_thread(
+                conversation_manager.get_history, session_id
+            )
 
             # Classify only if the caller actually said something.
             user_messages = [
@@ -167,9 +181,10 @@ async def _run_call(connection: SmallWebRTCConnection):
             if user_messages:
                 call_reason = await classify_call(transcript)
 
-                conversation_manager.update_call_reason(
+                await asyncio.to_thread(
+                    conversation_manager.update_call_reason,
                     session_id=session_id,
-                    call_reason=call_reason
+                    call_reason=call_reason,
                 )
 
                 logger.info(

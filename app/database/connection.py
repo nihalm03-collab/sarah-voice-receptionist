@@ -12,7 +12,9 @@ engine = create_engine(
     connect_args={
         "check_same_thread": False,
         "timeout": 30
-    }
+    },
+    # Database errors must not quote names, phone numbers or caller speech in the logs.
+    hide_parameters=True,
 )
 
 # Configure SQLite connections
@@ -25,6 +27,10 @@ def configure_sqlite(dbapi_connection, connection_record):
 
     # Allow readers while a write is in progress
     cursor.execute("PRAGMA journal_mode=WAL")
+
+    # Enforce foreign keys (SQLite leaves them off by default). Only rows that are
+    # written from now on are checked; run scripts/check_foreign_keys.py for old ones.
+    cursor.execute("PRAGMA foreign_keys=ON")
 
     cursor.close()
 

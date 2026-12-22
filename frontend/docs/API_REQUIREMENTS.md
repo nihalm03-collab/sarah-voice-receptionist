@@ -1,24 +1,14 @@
-# Backend API requirements (for the backend developer)
+# Backend API used by the frontend
 
-The frontend was built against the routes that **exist today**. Everything below marked
-**PROPOSED** does not exist yet; the frontend calls it, receives a 404, and shows an
-honest "needs a backend endpoint" state until it is built. No backend files were modified.
+This started as a list of requirements for the backend. **Every endpoint below now exists**
+(sections 2–4 were originally proposals and are kept as the contract). If a route is
+missing on an older backend, the frontend shows a "needs a backend endpoint" state.
 
-## 0. Blocking finding — voice transcripts aren't saved
+## 0. Resolved — voice transcripts are saved
 
-`app/voice/bot.py` reads `conversation_manager.get_history(session_id)` after the call and
-classifies it, but **nothing in the voice pipeline writes messages**. `add_message` is only
-called from the text route (`app/agent/chat.py`). Consequences for a browser voice call:
-
-- no rows in `messages` → empty transcript in *Call Details* and the *Live* page
-- `user_messages` is empty → `classify_call` is skipped → `call_reason` stays `NULL`
-- so every voice call will show as "Not classified"
-
-Needed: persist each finished user turn (role `user`) and each finished Sarah turn
-(role `assistant`) with `conversation_manager.add_message(session_id, role, content)` as they
-happen (e.g. from a Pipecat frame processor/observer on the STT output and on the LLM/TTS
-text). Persisting *during* the call also enables the live transcript (see §4).
-Note the greeting is spoken via `TTSSpeakFrame`, so it also needs to be saved explicitly.
+Each finished user and Sarah turn is now written as it happens (`app/voice/bot.py`), and the
+call is classified after it ends. One gap remains: the fixed greeting is spoken with a
+`TTSSpeakFrame` and is not saved, so transcripts start with the caller's first turn.
 
 ## 1. Existing endpoints the frontend already uses
 
@@ -28,8 +18,61 @@ Note the greeting is spoken via `TTSSpeakFrame`, so it also needs to be saved ex
 | `POST /api/offer` | Live page | WebRTC offer → `{sdp, type, pc_id}` (unchanged) |
 | `PATCH /api/offer` | Live page | ICE candidates `{pc_id, candidates:[{candidate, sdp_mid, sdp_mline_index}]}` (unchanged) |
 | `GET /chat/{session_id}/history` | Live transcript polling; Call Details fallback | `{session_id, messages:[{role, content}]}`. Returns **200 with `[]`** for unknown sessions. `session_id` for a voice call equals the WebRTC `pc_id`. |
+| `GET /appointment-requests/` | Appointment Requests page | Returns appointment requests, newest first. |
 
-## 2. PROPOSED `GET /api/calls` — call history list
+### Appointment requests response
+
+`GET /appointment-requests/` returns an array of appointment requests.
+
+Example:
+
+```json
+[
+  {
+    "id": 1,
+    "name": "Rahul Menon",
+    "phone": "9876500001",
+    "service": "Root canal treatment",
+    "doctor": "Doctor Fathima Rahman",
+    "preferred_date": "2026-12-05",
+    "preferred_time": "10:00",
+    "status": "PENDING",
+    "created_at": "2026-12-03T09:30:00",
+    "updated_at": null,
+    "conversation_id": 12,
+    "session_id": "pc-3f2a9c",
+    "slot_passed": false
+  }
+]
+```
+
+Notes:
+- `doctor` is a string or `null`, stored as the clinic config name (e.g. `Doctor Fathima Rahman`).
+- Older requests without a doctor assignment may return `null`.
+- The frontend shows `Doctor X` as `Dr. X`, and displays **Any doctor** when `doctor` is `null`, missing, or empty.
+- New requests start as pending. A request is only confirmed after staff change it.
+- `updated_at` is `null` until staff change the status.
+- `slot_passed` is `true` when the preferred date and time (IST) have passed. Such a request cannot be confirmed (the PATCH returns 409); reject or cancel it instead.
+- `conversation_id` / `session_id` identify the call the request was booked in (`null` if it was not booked during a call). The page links to `#/calls/{session_id}`.
+- `status` is one of `PENDING`, `CONFIRMED`, `REJECTED`, `CANCELLED`. Only staff action moves a request out of `PENDING`.
+
+### Change a request's status
+
+`PATCH /appointment-requests/{id}` with body `{"status": "CONFIRMED"}`. Needs a login; with cookie auth it also needs the `X-Sarah-CSRF: 1` header.
+
+Allowed: `PENDING` → `CONFIRMED` / `REJECTED` / `CANCELLED`, and `CONFIRMED` → `CANCELLED`.
+
+| Status | Meaning |
+|---|---|
+| 200 | The updated item, same shape as one list entry. |
+| 401 / 403 | Not signed in / missing CSRF header. |
+| 404 | `Appointment request not found`. |
+| 409 | The change is not allowed from the current status, someone changed it first, or (for `CONFIRMED` only) the request's time has passed or its doctor already has a confirmed request at the same date and time. The `detail` says which. |
+| 422 | `status` is missing or not one of the four values. |
+
+Changing a status does **not** notify the patient.
+
+## 2. `GET /api/calls` — call history list
 
 Query params (all optional): `q` (substring of session_id), `reason` (a category, or
 `UNCLASSIFIED` for `call_reason IS NULL`), `date_from`, `date_to` (`YYYY-MM-DD`, inclusive, clinic
@@ -54,7 +97,7 @@ time zone Asia/Kolkata), `page` (default 1), `page_size` (default 15, max 100). 
 - `status`: `"classified"` when `call_reason` is set, else `"unclassified"`. (The model has no call-status column; if you later add `in_progress | completed | failed`, the UI column can use it.)
 - Send timestamps as ISO-8601 **with `Z`**. (SQLite `func.now()` is UTC; the frontend also tolerates offset-less strings and treats them as UTC.)
 
-## 3. PROPOSED `GET /api/calls/{session_id}` — call detail
+## 3. `GET /api/calls/{session_id}` — call detail
 
 ```json
 {
@@ -74,7 +117,7 @@ non-existent *route* is `{"detail": "Not Found"}`; the frontend uses the differe
 "endpoint not built" from "no such call", so please keep the message `"Call not found"`.
 Session IDs contain `#`; the frontend URL-encodes them (`%23`), which FastAPI decodes.
 
-## 4. PROPOSED `GET /api/dashboard/summary?days=14`
+## 4. `GET /api/dashboard/summary?days=14`
 
 ```json
 {

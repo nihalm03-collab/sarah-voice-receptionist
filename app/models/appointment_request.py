@@ -1,4 +1,5 @@
 from datetime import date, time, datetime
+from enum import Enum
 
 from sqlalchemy import (
     Column,
@@ -11,6 +12,26 @@ from sqlalchemy import (
 )
 
 from app.database.connection import Base
+
+
+class AppointmentStatus(str, Enum):
+    PENDING = "PENDING"
+    CONFIRMED = "CONFIRMED"
+    REJECTED = "REJECTED"
+    CANCELLED = "CANCELLED"
+
+
+# status -> statuses it may change to. Anything else is a conflict (409).
+ALLOWED_TRANSITIONS = {
+    AppointmentStatus.PENDING: {
+        AppointmentStatus.CONFIRMED,
+        AppointmentStatus.REJECTED,
+        AppointmentStatus.CANCELLED,
+    },
+    AppointmentStatus.CONFIRMED: {AppointmentStatus.CANCELLED},
+    AppointmentStatus.REJECTED: set(),
+    AppointmentStatus.CANCELLED: set(),
+}
 
 
 class AppointmentRequest(Base):
@@ -38,3 +59,15 @@ class AppointmentRequest(Base):
     status = Column(String, nullable=False, default="PENDING")
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    # Set when staff change the status. NULL until then.
+    updated_at = Column(DateTime, nullable=True)
+    updated_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+
+    # The call this request came from. NULL for requests made outside a call.
+    conversation_id = Column(
+        Integer,
+        ForeignKey("conversations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )

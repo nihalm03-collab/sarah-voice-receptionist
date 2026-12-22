@@ -7,6 +7,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.routes.appointment_requests import list_appointment_requests
 from app.database.connection import Base
 from app.models.appointment_request import AppointmentRequest
+from app.models.conversation import Conversation
 from app.models.patient import Patient
 from app.services.appointment_service import book_appointment_request
 
@@ -19,7 +20,7 @@ def make_session():
     )
     Base.metadata.create_all(
         bind=engine,
-        tables=[Patient.__table__, AppointmentRequest.__table__],
+        tables=[Patient.__table__, Conversation.__table__, AppointmentRequest.__table__],
     )
     return sessionmaker(bind=engine)()
 

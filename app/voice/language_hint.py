@@ -48,9 +48,10 @@ class LanguageHintProcessor(FrameProcessor):
 
         if isinstance(frame, TranscriptionFrame):
             lang = self._detect(frame)
+            # Never log the text itself: it holds names, phone numbers and symptoms.
             logger.info(
-                "Caller language: {} | stt={} | text={!r}",
-                lang, frame.language, frame.text,
+                "Caller language: {} | stt={} | words={}",
+                lang, frame.language, len((frame.text or "").split()),
             )
             if lang and lang != self._current:
                 self._current = lang

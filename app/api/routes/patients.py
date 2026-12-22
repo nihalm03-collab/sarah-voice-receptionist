@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from app.database.connection import get_db
+from app.models.appointment_request import AppointmentRequest
 from app.models.patient import Patient
 from app.schemas.patient import PatientCreate, PatientResponse
 
@@ -105,6 +106,20 @@ def delete_patient(
         raise HTTPException(
             status_code=404,
             detail="Patient not found"
+        )
+
+    # Appointment requests point at the patient, and foreign keys are enforced,
+    # so deleting would fail. Say why instead of a 500.
+    linked = db.query(AppointmentRequest).filter(
+        AppointmentRequest.patient_id == patient_id
+    ).count()
+    if linked:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"This patient has {linked} appointment request(s). "
+                "Reject or cancel those instead of deleting the patient."
+            ),
         )
 
     db.delete(patient)

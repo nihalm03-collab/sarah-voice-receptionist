@@ -17,6 +17,11 @@ client=AsyncSarvamAI(api_subscription_key=api_key)
 
 logger = logging.getLogger(__name__)
 
+def _log_api_error(what: str, exc: Exception) -> None:
+    """Type and HTTP status only: the error text holds the reply body, which can quote the caller."""
+    logger.error("%s: %s (status %s)", what, type(exc).__name__, getattr(exc, "status_code", None))
+
+
 async def generate_response(conversation_history):
     messages = build_messages(conversation_history)
     logger.info("Sending request to Sarvam")
@@ -41,9 +46,9 @@ async def generate_response(conversation_history):
         logger.error("Sarvam request timed out")
         raise TimeoutError("Sarvam API request timed out") from None
 
-    except Exception:
-        logger.exception("Sarvam API request failed")
-        raise
+    except Exception as exc:
+        _log_api_error("Sarvam API request failed", exc)
+        raise RuntimeError("Sarvam API request failed") from None
 
 async def generate_classification(prompt: str):
 
@@ -78,7 +83,8 @@ async def generate_classification(prompt: str):
 
         result = response.choices[0].message.content.strip()
 
-        logger.info("Call classification response: %s", result)
+        # Raw reply not logged (could echo caller details); bot.py logs the validated category.
+        logger.info("Call classification response received (%d chars)", len(result))
 
         return result
 
@@ -86,9 +92,9 @@ async def generate_classification(prompt: str):
         logger.error("Call classification request timed out")
         raise TimeoutError("Call classification timed out") from None
 
-    except Exception:
-        logger.exception("Call classification request failed")
-        raise
+    except Exception as exc:
+        _log_api_error("Call classification request failed", exc)
+        raise RuntimeError("Call classification request failed") from None
 
 
 

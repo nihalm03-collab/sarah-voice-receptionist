@@ -1,8 +1,9 @@
-fastapi
-uvicorn[standard]
-sqlalchemy
-sarvamai
-python-dotenv
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+sqlalchemy==2.1.9
+sarvamai==0.1.28
+python-dotenv==1.2.4
 pipecat-ai[sarvam,webrtc,silero]==1.16.0
-pyjwt
-pwdlib[argon2]
+pyjwt==2.15.1
+pwdlib[argon2]==0.4.2
+tzdata==2026.6

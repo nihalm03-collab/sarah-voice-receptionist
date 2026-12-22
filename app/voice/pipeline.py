@@ -30,7 +30,7 @@ from app.voice.number_words import english_numbers_to_words
 from app.voice.language_hint import LanguageHintProcessor
 
 from app.agent.prompts import build_system_prompt
-from app.agent.tools import CREATE_APPOINTMENT_TOOL, END_CALL_TOOL, CHECK_DETAILS_TOOL
+from app.agent.tools import END_CALL_TOOL, CHECK_DETAILS_TOOL, create_appointment_tool
 
 
 load_dotenv()
@@ -146,9 +146,14 @@ def create_tts_service():
 # CONVERSATION CONTEXT
 # --------------------------------------------------
 
-def create_conversation_context():
+def create_conversation_context(conversation_id: int | None = None):
+    """conversation_id is this call's Conversation row; booked requests link to it."""
     context = LLMContext(
-         tools=[CREATE_APPOINTMENT_TOOL, END_CALL_TOOL, CHECK_DETAILS_TOOL],
+         tools=[
+             create_appointment_tool(conversation_id),
+             END_CALL_TOOL,
+             CHECK_DETAILS_TOOL,
+         ],
     )
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
@@ -193,14 +198,22 @@ def create_voice_pipeline(
 # PIPELINE WORKER
 # --------------------------------------------------
 
-def create_pipeline_worker(pipeline):
+def create_pipeline_worker(
+    pipeline,
+    unusable_policy: ProcessorUnusablePolicy = ProcessorUnusablePolicy.END,
+    observers=None,
+):
+    """unusable_policy=CONTINUE only together with a ProviderFailureHandler,
+    which then ends the call itself (see app/voice/failover.py).
+    observers: frame watchers such as the latency log (app/voice/latency.py)."""
     worker = PipelineWorker(
         pipeline,
+        observers=observers,
         params=PipelineParams(
             enable_metrics=True,
             enable_usage_metrics=True,
         ),
-        processor_unusable_policy=ProcessorUnusablePolicy.END,
+        processor_unusable_policy=unusable_policy,
     )
 
     return worker
