@@ -37,7 +37,7 @@ export function stateBlock({ kind = '', ic = 'info', title, body, actions = [] }
     actions.length ? h('div', { class: 'row' }, ...actions) : null);
 }
 
-// Turns an ApiError into a helpful state. `endpoint` names the proposed route when missing.
+// Turns an ApiError into a helpful state. `endpoint` names the route when it is missing.
 export function apiErrorState(err, { endpoint, onRetry, onDemo } = {}) {
   const retry = onRetry && button({ label: 'Try again', icon: 'refresh', onClick: onRetry });
   const demo = onDemo && button({ label: 'Preview with demo data', icon: 'sparkle', variant: 'primary', onClick: onDemo });

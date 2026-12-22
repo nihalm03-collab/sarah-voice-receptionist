@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // DEMO DATA — NOT REAL CLINIC DATA.
 // Loaded only when the user explicitly enables demo mode (?demo=1). It implements the
-// *proposed* contract in docs/API_REQUIREMENTS.md so every screen can be exercised
+// contract in docs/API_REQUIREMENTS.md so every screen can be exercised
 // before the backend endpoints exist. Names, numbers and conversations are invented.
 // ─────────────────────────────────────────────────────────────────────────────
 import { config } from '../lib/config.js';
@@ -23,7 +23,7 @@ const SCRIPTS = {
     [S(GREETING), U('Hi, I want to book a teeth cleaning.'), S('Of course. May I have your name, please?'), U('Rahul Menon.'), S('Thank you, Rahul. Which day works best for you?'), U('Next Tuesday afternoon.'), S('Got it. The clinic team will check availability and confirm with you. Is there anything else?'), U('No, that is all.')],
   ],
   EXISTING_APPOINTMENT: [
-    [S(GREETING), U('I have an appointment tomorrow, I want to change the time.'), S('I cannot see appointments, but the clinic team can help. What number was it booked with?'), U('Nine eight four seven, zero one two, three four five.'), S('Thank you. The team will check and get back to you about a new time.')],
+    [S(GREETING), U('I have an appointment tomorrow, I want to change the time.'), S('I cannot see appointments, but the clinic team can help. What number was it booked with?'), U('Nine eight seven six, five zero zero, zero one three.'), S('Thank you. The team will check and get back to you about a new time.')],
     [S(GREETING), U('എന്റെ അപ്പോയിന്റ്മെന്റ് റദ്ദാക്കണം.'), S('ശരി. അപ്പോയിന്റ്മെന്റ് ബുക്ക് ചെയ്ത ഫോൺ നമ്പർ പറയാമോ?'), U('ഒൻപത് എട്ട് നാല് ഏഴ് ...'), S('നന്ദി. ക്ലിനിക് ടീം പരിശോധിച്ച് നിങ്ങളെ അറിയിക്കും.')],
   ],
   GENERAL_ENQUIRY: [
@@ -31,7 +31,7 @@ const SCRIPTS = {
     [S(GREETING), U('ക്ലിനിക് എവിടെയാണ്?'), S('സ്മൈൽകെയർ ഡെന്റൽ ക്ലിനിക് കൊച്ചിയിലാണ്. കൃത്യമായ വിലാസം ക്ലിനിക് ടീം പറഞ്ഞുതരും.')],
   ],
   HUMAN_CALLBACK: [
-    [S(GREETING), U('I want to talk to someone at the clinic.'), S('I cannot transfer calls, but I can arrange a callback. May I have your name?'), U('Joseph.'), S('And your phone number, please?'), U('Nine eight four six, one one two, two three four.'), S('Thank you, Joseph. The team will call you back.')],
+    [S(GREETING), U('I want to talk to someone at the clinic.'), S('I cannot transfer calls, but I can arrange a callback. May I have your name?'), U('Joseph.'), S('And your phone number, please?'), U('Nine eight seven six, five zero zero, zero one four.'), S('Thank you, Joseph. The team will call you back.')],
   ],
   TOOTH_PAIN_URGENT: [
     [S(GREETING), U('എനിക്ക് സഹിക്കാൻ പറ്റാത്ത പല്ലുവേദനയാണ്, മുഖം വീങ്ങിയിട്ടുണ്ട്.'), S('അയ്യോ, ക്ഷമിക്കണം. ഇത് അടിയന്തരമായി ക്ലിനിക് ടീമിനെ അറിയിക്കാം. നിങ്ങളുടെ പേര് പറയാമോ?'), U('ബിജു.'), S('ഫോൺ നമ്പർ കൂടി പറയാമോ?'), U('ഒൻപത് എട്ട് ഒന്ന് ...'), S('നന്ദി ബിജു. ടീം എത്രയും വേഗം നിങ്ങളെ ബന്ധപ്പെടും.')],
@@ -48,6 +48,54 @@ const WEIGHTS = [['NEW_APPOINTMENT', 30], ['EXISTING_APPOINTMENT', 16], ['GENERA
 function pickReason() { let r = rand() * WEIGHTS.reduce((a, [, w]) => a + w, 0); for (const [k, w] of WEIGHTS) { if ((r -= w) <= 0) return k; } return 'OTHER'; }
 
 const dayKey = (d) => d.toLocaleDateString('en-CA', { timeZone: config.timeZone });
+const APPOINTMENT_REQUESTS = [
+  {
+    id: 1,
+    name: 'Rahul Menon',
+    phone: '9876500001',
+    service: 'Root canal treatment',
+    doctor: 'Doctor Fathima Rahman',
+    preferred_date: dayKey(new Date(Date.now() + 2 * 86400000)),
+    preferred_time: '10:00',
+    status: 'PENDING',
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 2,
+    name: 'Meera Nair',
+    phone: '9876500002',
+    service: 'Teeth cleaning and scaling',
+    doctor: null,
+    preferred_date: dayKey(new Date(Date.now() + 3 * 86400000)),
+    preferred_time: '11:30',
+    status: 'PENDING',
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 3,
+    name: 'Arun Kumar',
+    phone: '9876500003',
+    service: 'Tooth extraction',
+    doctor: 'Doctor Suresh Nair',
+    preferred_date: dayKey(new Date(Date.now() + 4 * 86400000)),
+    preferred_time: '14:00',
+    status: 'PENDING',
+    created_at: new Date().toISOString(),
+  },
+];
+const slotPassed = (r) => new Date(`${r.preferred_date}T${r.preferred_time}`) <= new Date();
+// A request whose time has passed: shows the "Time passed" note and no Confirm button.
+APPOINTMENT_REQUESTS.push({
+  id: 4,
+  name: 'Divya Thomas',
+  phone: '9876500004',
+  service: 'Braces',
+  doctor: 'Doctor Rahul Varghese',
+  preferred_date: dayKey(new Date(Date.now() - 86400000)),
+  preferred_time: '15:00',
+  status: 'PENDING',
+  created_at: new Date(Date.now() - 3 * 86400000).toISOString(),
+});
 const CALLS = (() => {
   const out = [];
   const now = Date.now();
@@ -69,6 +117,8 @@ const CALLS = (() => {
   }
   return out.sort((a, b) => b.created_at.localeCompare(a.created_at));
 })();
+// Link the first demo request to a demo call, like a request booked during a call.
+if (CALLS.length) Object.assign(APPOINTMENT_REQUESTS[0], { conversation_id: 1, session_id: CALLS[0].session_id });
 
 const status = (c) => (c.call_reason ? 'classified' : 'unclassified');
 const summarise = (c) => ({ session_id: c.session_id, created_at: c.created_at, call_reason: c.call_reason, message_count: c.messages.length, status: status(c) });
@@ -118,5 +168,28 @@ export const demoApi = {
   async getHistory(id) {
     const c = CALLS.find((x) => x.session_id === id);
     return delay({ session_id: id, messages: c ? c.messages.map(({ role, content }) => ({ role, content })) : [] });
+  },
+  async listAppointmentRequests() {
+    return delay(APPOINTMENT_REQUESTS.map((r) => ({ ...r, slot_passed: slotPassed(r) })));
+  },
+  // Same rules as the backend, on the in-memory demo list.
+  async updateAppointmentRequestStatus(id, status) {
+    const allowed = { PENDING: ['CONFIRMED', 'REJECTED', 'CANCELLED'], CONFIRMED: ['CANCELLED'] };
+    const r = APPOINTMENT_REQUESTS.find((x) => x.id === Number(id));
+    if (!r) throw new ApiError('notfound', 'Appointment request not found', 404);
+    if (!(allowed[r.status] || []).includes(status)) {
+      throw new ApiError('server', `Cannot change status from ${r.status} to ${status}`, 409);
+    }
+    const clash = status === 'CONFIRMED' && r.doctor && APPOINTMENT_REQUESTS.find((x) => x.id !== r.id
+      && x.status === 'CONFIRMED' && x.doctor === r.doctor && x.preferred_date === r.preferred_date && x.preferred_time === r.preferred_time);
+    if (clash) {
+      throw new ApiError('server', `${r.doctor} already has a confirmed appointment at this date and time (request #${clash.id}). Reject this request or ask the patient for another time.`, 409);
+    }
+    if (status === 'CONFIRMED' && slotPassed(r)) {
+      throw new ApiError('server', 'This appointment time has already passed, so it cannot be confirmed. Reject or cancel it instead.', 409);
+    }
+    r.status = status;
+    r.updated_at = new Date().toISOString();
+    return delay({ ...r, slot_passed: slotPassed(r) });
   },
 };

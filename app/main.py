@@ -11,6 +11,7 @@ from app.api.routes.chat import router as chat_router
 from app.api.routes.dashboard import router as dashboard_router
 from app.api.routes.patients import router as patient_router
 from app.api.routes.webrtc import router as webrtc_router
+from app.core.logging_config import configure_logging
 from app.core.security import AUTH_ENABLED, check_auth_config, get_current_user
 from app.database.connection import create_tables
 from app.models.appointment_request import AppointmentRequest
@@ -19,10 +20,7 @@ from app.models.message import Message
 from app.models.patient import Patient
 from app.models.user import User
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s"
-)
+configure_logging()  # INFO by default; LOG_LEVEL overrides. DEBUG logs contain caller speech.
 logger = logging.getLogger(__name__)
 
 IS_PRODUCTION = os.getenv("ENVIRONMENT", "development").lower() == "production"

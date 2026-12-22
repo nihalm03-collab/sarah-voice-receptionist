@@ -23,9 +23,8 @@ The dev server proxies `/api`, `/chat`, `/health` to FastAPI, so there is no COR
 
 ### Demo data
 
-Dashboard / History / Details need endpoints the backend doesn't have yet
-([docs/API_REQUIREMENTS.md](docs/API_REQUIREMENTS.md)). Until then they show a "needs a backend endpoint"
-state with a **Preview with demo data** button (or open `/?demo=1`; `/?demo=0` turns it off).
+Open `/?demo=1` to explore every page with invented data (`/?demo=0` turns it off). If the backend
+is unreachable, pages also offer a **Preview with demo data** button.
 Demo mode shows a permanent banner, uses invented data from `src/mocks/` only, and never affects the Live page.
 
 ## What is integrated
@@ -35,10 +34,11 @@ Demo mode shows a permanent banner, uses invented data from `src/mocks/` only, a
 | `POST/PATCH /api/offer` (WebRTC signalling) | ✅ reused unchanged, ported from `app/static/test_call.html` |
 | `GET /chat/{session_id}/history` | ✅ live transcript polling; Call Details fallback |
 | `GET /health` | ✅ backend status pill |
-| `GET /api/calls`, `GET /api/calls/{id}`, `GET /api/dashboard/summary` | ⛔ **missing** — contract in `docs/API_REQUIREMENTS.md` |
+| `GET /api/calls`, `GET /api/calls/{id}`, `GET /api/dashboard/summary` | ✅ call history, details, dashboard |
+| `GET /appointment-requests/`, `PATCH /appointment-requests/{id}` | ✅ requests page (status actions, "View call") |
 
-Also read §0 of that document: **the voice pipeline doesn't currently save transcripts**, so real voice
-calls will show empty transcripts and no call reason until the backend persists turns.
+Voice calls save each finished turn as it happens, so transcripts appear live and in Call Details,
+and each call is classified after it ends.
 
 ## Structure
 

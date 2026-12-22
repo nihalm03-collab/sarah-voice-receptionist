@@ -1,5 +1,6 @@
 
 from app.database.connection import SessionLocal
+from app.models.appointment_request import AppointmentRequest
 from app.models.conversation import Conversation
 from app.models.message import Message
 
@@ -93,6 +94,12 @@ class ConversationManager:
 
             if not conversation:
                 return False
+
+            # Keep any appointment requests from this call, just unlink them. Done here
+            # because older databases may lack "ON DELETE SET NULL" on this column.
+            db.query(AppointmentRequest).filter(
+                AppointmentRequest.conversation_id == conversation.id
+            ).update({"conversation_id": None}, synchronize_session=False)
 
             db.delete(conversation)
             db.commit()

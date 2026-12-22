@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt pytest
+      - run: pip install -r requirements-dev.txt -c constraints.txt
       # Only the self-contained tests. Do NOT run bare `pytest`: some files in tests/
       # need an initialised database or a live Sarvam key (see README).
       - name: Run self-contained tests
@@ -29,6 +29,22 @@ jobs:
           tests/test_limits.py
           tests/test_validation.py
           tests/test_patient_name.py
+          tests/test_appointment_rollback.py
+          tests/test_offer_limits.py
+          tests/test_appointment_status.py
+          tests/test_request_conversation_link.py
+          tests/test_confirm_past_slots.py
+          tests/test_log_redaction.py
+          tests/test_offer_ownership.py
+          tests/test_foreign_keys.py
+          tests/test_transcript_writer.py
+          tests/test_bot_persistence.py
+          tests/test_provider_failure.py
+          tests/test_duplicate_requests.py
+          tests/test_double_booking.py
+          tests/test_latency_log.py
+          tests/test_check_details.py
+          tests/test_prompt_rules.py
 
   frontend-check:
     runs-on: ubuntu-latest

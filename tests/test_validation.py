@@ -107,23 +107,23 @@ def test_phone_spoken_words_with_triple():
 
 def test_phone_from_the_real_call_is_valid():
     result = validate_appointment(
-        good(phone="Nine eight seven six five double zero double zero seven"),
+        good(phone="Nine eight seven six five triple zero double one"),
         now=NOW,
     )
-    assert result["phone"] == "9876500007"
+    assert result["phone"] == "9876500011"
 
 
 def test_phone_with_eleven_digits_is_rejected():
     with pytest.raises(AppointmentValidationError):
         validate_appointment(
-            good(phone="Nine eight seven six five double zero double zero seven seven"),
+            good(phone="Nine eight seven six five triple zero double one one"),
             now=NOW,
         )
 
 
 def test_phone_with_malayalam_digit_words():
     result = validate_appointment(
-        good(phone="ഒമ്പത് എട്ട് ഏഴ് ആറ് അഞ്ച് ഡബിൾ പൂജ്യം ഡബിൾ പൂജ്യം ഏഴ്"),
+        good(phone="ഒമ്പത് എട്ട് ഏഴ് ആറ് അഞ്ച് ട്രിപ്പിൾ പൂജ്യം ഡബിൾ ഒന്ന്"),
         now=NOW,
     )
-    assert result["phone"] == "9876500007"
+    assert result["phone"] == "9876500011"

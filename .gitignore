@@ -19,6 +19,10 @@ coverage/
 # SQLite runtime files
 *.db-shm
 *.db-wal
-# Database backups
+# Backups, recordings, test caches
 *.backup
 *.bak
+*.sqlite
+*.wav
+*.mp3
+.pytest_cache/

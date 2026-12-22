@@ -33,6 +33,7 @@ flowchart LR
 - **Tools the LLM can call:** create an appointment request, check collected details, end the call. Tool results come from the backend; the model is told never to claim an action succeeded unless a tool confirms it.
 - **Languages:** replies follow the caller's latest language (English, Malayalam, or mixed Malayalam/English). A language hint is added to the LLM instruction when the caller's language changes.
 - **Persistence:** every call, message and appointment request is stored (SQLAlchemy, SQLite by default).
+- **Request workflow:** staff can confirm, reject or cancel a request. A past time slot, or a second confirmation for the same doctor and time, is refused. Changing a status does not notify the patient.
 - **Staff dashboard:** dependency-free ES-module frontend with dashboard, live assistant, call history and call details. See [`frontend/README.md`](frontend/README.md).
 
 ## Security and abuse controls
@@ -41,6 +42,7 @@ flowchart LR
 - CSRF header check on state-changing requests.
 - Login throttling after 5 failed attempts.
 - Call limits: concurrent calls, maximum call length, idle timeout, and calls per hour per user (all configurable by environment variable).
+- The app's own logs are designed to leave out caller speech, names and phone numbers. Third-party library and server crash logs may still contain caller details, so treat all logs as private. `LOG_LEVEL=DEBUG` does log caller speech, so use it only for local debugging.
 - The app refuses to start with login enabled if `JWT_SECRET_KEY` is shorter than 32 characters.
 
 ## Quick start
@@ -50,7 +52,7 @@ Requirements: Python 3.12+, Sarvam API key. A Cartesia key is only needed if `TT
 ```bash
 python -m venv .venv
 source .venv/bin/activate            # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements.txt -c constraints.txt
 
 cp .env.example .env                 # then fill in the values (never commit .env)
 python -m scripts.create_user        # create a staff login (12+ character password)
@@ -63,6 +65,8 @@ uvicorn app.main:app --reload --port 8000
 
 Run from the repository root so the relative SQLite and static paths resolve. Use a single Uvicorn worker, because WebRTC call state is held in memory.
 
+Upgrading an existing database? Back it up, then run `python -m scripts.add_status_columns` and `python -m scripts.add_conversation_link` once. New databases do not need this.
+
 ## Configuration
 
 | Variable | Purpose | Default |
@@ -73,6 +77,7 @@ Run from the repository root so the relative SQLite and static paths resolve. Us
 | `ENVIRONMENT` | `development` or `production` | `development` |
 | `TTS_PROVIDER` | `sarvam` or `cartesia` | `sarvam` |
 | `CARTESIA_API_KEY`, `CARTESIA_VOICE_ID` | Only for Cartesia TTS | none |
+| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING` or `ERROR`; `DEBUG` logs caller speech | `INFO` |
 | `MAX_CONCURRENT_CALLS` | Simultaneous calls | 5 |
 | `MAX_CALL_SECONDS` | Hard cap per call | 600 |
 | `IDLE_TIMEOUT_SECONDS` | Silence before the call ends | 90 |
@@ -80,11 +85,17 @@ Run from the repository root so the relative SQLite and static paths resolve. Us
 
 ## Tests
 
-CI runs the self-contained tests: `tests/test_doctors.py`, `tests/test_limits.py`, `tests/test_validation.py` and `tests/test_patient_name.py` (52 tests, no network, no database file).
+CI runs the self-contained tests (214 tests, in-memory database, no network). To run them yourself, first run `pip install -r requirements-dev.txt -c constraints.txt`, then:
 
 ```bash
-SARVAM_API_KEY=dummy JWT_SECRET_KEY=test-only-secret AUTH_ENABLED=false \
-  python -m pytest tests/test_doctors.py tests/test_limits.py tests/test_validation.py tests/test_patient_name.py
+SARVAM_API_KEY=dummy JWT_SECRET_KEY=test-only-secret-not-used-anywhere-else ENVIRONMENT=development \
+  python -m pytest tests/test_doctors.py tests/test_limits.py tests/test_validation.py \
+  tests/test_patient_name.py tests/test_appointment_rollback.py tests/test_offer_limits.py \
+  tests/test_appointment_status.py tests/test_request_conversation_link.py tests/test_confirm_past_slots.py \
+  tests/test_log_redaction.py tests/test_offer_ownership.py tests/test_foreign_keys.py \
+  tests/test_transcript_writer.py tests/test_bot_persistence.py tests/test_provider_failure.py \
+  tests/test_duplicate_requests.py tests/test_double_booking.py tests/test_latency_log.py \
+  tests/test_check_details.py tests/test_prompt_rules.py
 ```
 
 Some older files in `tests/` are scripts or integration tests that need an initialised database or a live Sarvam key. **Do not run a bare `pytest`**: it would execute those too.
@@ -108,8 +119,8 @@ Some older files in `tests/` are scripts or integration tests that need an initi
 - Clinic facts are sample data in `app/agent/clinic_config.py`.
 
 ## How this was built
-I wrote Sarah's backend and voice-pipeline code myself, with guidance from ChatGPT.
-The README, CI workflow, .env.example, LICENSE and the cleanup for this public copy were prepared with Claude.
+
+I designed Sarah and made the product and architecture decisions. I built it with substantial AI assistance: ChatGPT for guidance on the backend and voice pipeline, and Claude Code for implementation, tests, documentation and CI.
 
 ## License
 

@@ -152,8 +152,8 @@ export function mountLive(container) {
     pollGen++; pollOn = true; pollTail = null; lastSig = ''; pollFails = 0;
     mount(pollNote); pollOnce(); schedule();
     clearTimeout(noTextTimer);
-    // Honest fallback: the voice pipeline currently doesn't save turns (see docs/API_REQUIREMENTS.md).
-    noTextTimer = setTimeout(() => { if (call.state === 'connected' && (lastSig === '' || lastSig.startsWith('0|'))) mount(hint, h('div', { class: 'hint' }, h('b', null, 'No transcript yet. '), 'If this stays empty while Sarah is answering, the backend voice pipeline isn’t saving turns to the database yet — see “Voice transcripts aren’t saved” in the API requirements.')); }, 15000);
+    // Hint if nothing shows up: each turn is saved as soon as it ends, so an empty transcript usually means a problem.
+    noTextTimer = setTimeout(() => { if (call.state === 'connected' && (lastSig === '' || lastSig.startsWith('0|'))) mount(hint, h('div', { class: 'hint' }, h('b', null, 'No transcript yet. '), 'Each turn appears here a moment after it ends. If this stays empty while Sarah is answering, check the backend logs for errors.')); }, 15000);
   }
   function stopPollingSoon() { // a few more polls after hang-up to catch final messages
     clearTimeout(noTextTimer);

@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import re
+import threading
 
 from pipecat.services.llm_service import FunctionCallParams
 from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
@@ -11,7 +12,7 @@ from app.agent.validation import (
     validate_partial,
 )
 from app.database.connection import SessionLocal
-from app.services.appointment_service import book_appointment_request
+from app.services.appointment_service import book_or_reuse_request
 
 from pipecat.frames.frames import (
     EndWorkerFrame,
@@ -22,20 +23,32 @@ from pipecat.frames.frames import (
 logger = logging.getLogger(__name__)
 
 
-def _save_appointment(data: dict) -> dict:
+# One booking at a time in this process, so the duplicate check and the insert
+# cannot interleave between two identical saves. A booking takes milliseconds.
+_booking_lock = threading.Lock()
+
+
+def _save_appointment(data: dict, conversation_id: int | None = None) -> dict:
     """Runs in a worker thread so the database never blocks live audio."""
-    db = SessionLocal()
-    try:
-        appointment = book_appointment_request(db=db, **data)
-        return {
-            "appointment_id": appointment.id,
-            "status": appointment.status,
-        }
-    finally:
-        db.close()
+    with _booking_lock:
+        db = SessionLocal()
+        try:
+            appointment, created = book_or_reuse_request(
+                db=db, conversation_id=conversation_id, **data
+            )
+            return {
+                "appointment_id": appointment.id,
+                "status": appointment.status,
+                "created": created,
+            }
+        finally:
+            db.close()
 
 
-async def handle_create_appointment(params: FunctionCallParams):
+async def handle_create_appointment(
+    params: FunctionCallParams, conversation_id: int | None = None
+):
+    """conversation_id links the saved request to its call (None outside a call)."""
     logger.info("Appointment tool called")
 
     # The server checks every value. The prompt is only a request.
@@ -50,7 +63,7 @@ async def handle_create_appointment(params: FunctionCallParams):
         return
 
     try:
-        saved = await asyncio.to_thread(_save_appointment, data)
+        saved = await asyncio.to_thread(_save_appointment, data, conversation_id)
 
         result = {
             "success": True,
@@ -58,6 +71,13 @@ async def handle_create_appointment(params: FunctionCallParams):
             "status": saved["status"],
             "message": "Appointment request saved. Clinic staff will confirm availability.",
         }
+        if not saved["created"]:
+            # A retry (e.g. after an interruption): same request, nothing new saved.
+            result["already_saved"] = True
+            result["message"] = (
+                "This appointment request was already saved earlier in the call. "
+                "Do not save it again. Clinic staff will confirm availability."
+            )
 
     except Exception:
         logger.exception("Failed to create appointment request")
@@ -85,7 +105,20 @@ async def handle_check_details(params: FunctionCallParams):
         result["phone_digits"] = cleaned["phone"]
     await params.result_callback(result)
 
-CREATE_APPOINTMENT_TOOL = FunctionSchema(
+def create_appointment_tool(conversation_id: int | None = None) -> FunctionSchema:
+    """Build the booking tool for ONE call, bound to that call's conversation.
+
+    Each call gets its own tool, so no global state is needed to know which
+    call a request came from.
+    """
+
+    async def handler(params: FunctionCallParams):
+        await handle_create_appointment(params, conversation_id=conversation_id)
+
+    return FunctionSchema(**_CREATE_APPOINTMENT_SPEC, handler=handler)
+
+
+_CREATE_APPOINTMENT_SPEC = dict(
     name="create_appointment_request",
     description=(
         "Save a patient's appointment request at SmileCare Dental Clinic. "
@@ -130,7 +163,6 @@ CREATE_APPOINTMENT_TOOL = FunctionSchema(
         "preferred_date",
         "preferred_time",
     ],
-    handler=handle_create_appointment,
 )
 
 CHECK_DETAILS_TOOL = FunctionSchema(

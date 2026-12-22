@@ -61,7 +61,8 @@ async def classify_call(transcript: list) -> str:
     category = result.strip().upper()
 
     if category not in VALID_CATEGORIES:
-        logger.warning("Invalid classification returned: %s", result)
+        # The model's raw reply is not logged: it could echo caller details.
+        logger.warning("Invalid classification returned (%d chars); using OTHER", len(result or ""))
         return "OTHER"
 
     return category
